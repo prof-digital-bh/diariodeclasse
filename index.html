@@ -1867,7 +1867,7 @@ create table if not exists calendario_ferias (
           <label class="imp-opt"><input type="checkbox" id="imp-data" checked onchange="impAtualizar()"> Data de geração</label>
 
           <div id="imp-opts-quadro">
-            <label class="imp-opt"><input type="checkbox" id="imp-q-pagina" onchange="impAtualizar()"> Cada turma em uma página</label>
+            <label class="imp-opt"><input type="checkbox" id="imp-q-pagina" checked onchange="impAtualizar()"> Cada turma em uma página</label>
           </div>
           <div id="imp-opts-bloco" style="display:none">
             <div class="imp-sec-title" style="margin:4px 0 6px">Seções do bloco</div>
@@ -6810,9 +6810,31 @@ function desfazerImportacaoCSV() {
 
 function imprimirRelatorio() { window.print(); }
 
+// ─── RÓTULOS DOS FILTROS (usados no título e no cabeçalho dos documentos impressos) ───
+function rotuloTurmasFiltro(sel, disp) {
+  sel = (sel || []).slice().sort();
+  disp = (disp || []).slice().sort();
+  if (!sel.length) return '';
+  if (sel.length > 1 && sel.length === disp.length) return 'Todas as turmas';
+  const porAno = {};
+  sel.forEach(t => { const a = String(t).charAt(0); (porAno[a] = porAno[a] || []).push(t); });
+  return Object.keys(porAno).sort().map(a => {
+    const grupo = porAno[a];
+    const doAno = disp.filter(t => String(t).charAt(0) === a);
+    return (grupo.length > 1 && grupo.length === doAno.length) ? (a + 'º ano') : grupo.join(', ');
+  }).join(', ');
+}
+function rotuloTrimestresFiltro(tris) {
+  tris = (tris || []).slice().sort();
+  if (tris.length === 3) return 'Todos os trimestres';
+  return tris.map(n => n + 'º Trimestre').join(' e ');
+}
+
 // ─── MODAL DE AJUSTES DE IMPRESSÃO (ABA NOTAS) ──────────────────────────────
 function abrirModalImpressao() {
   const t = document.getElementById('selectTurmaNotas').value;
+  const _isEv = sessao && sessao.isEverton;
+  const _turmasModal = _isEv ? Object.keys(db.turmas).sort() : (sessao ? sessao.turmas.slice().sort() : []);
   let m = document.getElementById('modal-impressao');
   if (!m) { m = document.createElement('div'); m.id = 'modal-impressao'; document.body.appendChild(m); }
   m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .2s ease';
@@ -6820,21 +6842,37 @@ function abrirModalImpressao() {
   m.innerHTML = `<div style="background:white;border-radius:16px;padding:28px;max-width:480px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.3)">
     <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:#1a3a5c;margin-bottom:4px">🖨️ Ajustes de Impressão</div>
     <div style="font-size:12px;color:#64748b;margin-bottom:4px">Configure como o diário será impresso</div>
-    <div style="font-size:12px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;margin-bottom:16px">
-      ${t ? '📍 Turma: <strong>' + t + '</strong> — será impressa em uma folha paisagem' : '📚 <strong>Todas as turmas</strong> serão impressas — cada turma em uma folha separada em paisagem'}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
+      <div>
+        <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Turma</label>
+        <select id="nimp-turma" onchange="atualizarAvisoImpNotas()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+          <option value="__todas__"${t ? '' : ' selected'}>Todas as turmas</option>
+          ${_turmasModal.map(x => '<option value="' + x + '"' + (x === t ? ' selected' : '') + '>' + x + '</option>').join('')}
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Trimestre</label>
+        <select id="nimp-tri" onchange="atualizarAvisoImpNotas()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+          <option value="1"${trimestreFiltro === 1 ? ' selected' : ''}>1º Trimestre</option>
+          <option value="2"${trimestreFiltro === 2 ? ' selected' : ''}>2º Trimestre</option>
+          <option value="3"${trimestreFiltro === 3 ? ' selected' : ''}>3º Trimestre</option>
+          <option value="todos">Todos os trimestres</option>
+        </select>
+      </div>
     </div>
+    <div id="nimp-aviso" style="font-size:12px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;margin-bottom:16px"></div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
       <div>
         <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Orientação</label>
-        <select id="imp-orientacao" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+        <select id="nimp-orientacao" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
           <option value="landscape">Paisagem (recomendado)</option>
           <option value="portrait">Retrato</option>
         </select>
       </div>
       <div>
         <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Tamanho do papel</label>
-        <select id="imp-papel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+        <select id="nimp-papel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
           <option value="A4">A4</option>
           <option value="A3">A3</option>
           <option value="letter">Carta (Letter)</option>
@@ -6842,7 +6880,7 @@ function abrirModalImpressao() {
       </div>
       <div>
         <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Margens</label>
-        <select id="imp-margem" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+        <select id="nimp-margem" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
           <option value="8mm">Normal (8mm)</option>
           <option value="5mm">Estreita (5mm)</option>
           <option value="15mm">Larga (15mm)</option>
@@ -6851,7 +6889,7 @@ function abrirModalImpressao() {
       </div>
       <div>
         <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Tamanho da fonte</label>
-        <select id="imp-fonte" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+        <select id="nimp-fonte" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
           <option value="9px">Pequena (9px)</option>
           <option value="10px" selected>Normal (10px)</option>
           <option value="11px">Média (11px)</option>
@@ -6864,16 +6902,16 @@ function abrirModalImpressao() {
       <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Incluir no cabeçalho</label>
       <div style="display:flex;flex-direction:column;gap:6px">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="imp-titulo" checked style="width:14px;height:14px"> Nome da escola e professor
+          <input type="checkbox" id="nimp-titulo" checked style="width:14px;height:14px"> Nome da escola e professor
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="imp-data" checked style="width:14px;height:14px"> Data de geração
+          <input type="checkbox" id="nimp-data" checked style="width:14px;height:14px"> Data de geração
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="imp-perfil" checked style="width:14px;height:14px"> Coluna de perfil (sexo/etnia)
+          <input type="checkbox" id="nimp-perfil" checked style="width:14px;height:14px"> Coluna de perfil (sexo/etnia)
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="imp-obs" checked style="width:14px;height:14px"> Coluna de observações
+          <input type="checkbox" id="nimp-obs" checked style="width:14px;height:14px"> Coluna de observações
         </label>
       </div>
     </div>
@@ -6883,18 +6921,32 @@ function abrirModalImpressao() {
       <button onclick="document.getElementById('modal-impressao').remove()" style="padding:10px 18px;background:#f1f5f9;color:#334155;border:none;border-radius:8px;cursor:pointer;font-size:13px">Cancelar</button>
     </div>
   </div>`;
+  atualizarAvisoImpNotas();
+}
+
+function atualizarAvisoImpNotas() {
+  const el = document.getElementById('nimp-aviso');
+  if (!el) return;
+  const t = document.getElementById('nimp-turma').value;
+  const tr = document.getElementById('nimp-tri').value;
+  const txtTri = tr === 'todos' ? 'os 3 trimestres' : tr + 'º trimestre';
+  el.innerHTML = t === '__todas__'
+    ? '📚 <strong>Todas as turmas</strong> em um único documento — cada turma em uma página separada (' + txtTri + ').'
+    : '📍 Turma <strong>' + t + '</strong> — ' + txtTri + ', uma página por trimestre.';
 }
 
 function executarImpressao() {
-  const turmaSelecionada = document.getElementById('selectTurmaNotas').value;
-  const orientacao = document.getElementById('imp-orientacao').value;
-  const papel     = document.getElementById('imp-papel').value;
-  const margem    = document.getElementById('imp-margem').value;
-  const fonte     = document.getElementById('imp-fonte').value;
-  const showTitulo = document.getElementById('imp-titulo').checked;
-  const showData   = document.getElementById('imp-data').checked;
-  const showPerfil = document.getElementById('imp-perfil').checked;
-  const showObs    = document.getElementById('imp-obs').checked;
+  const turmaSelecionada = (function(){ const v = document.getElementById('nimp-turma').value; return v === '__todas__' ? '' : v; })();
+  const triSel = document.getElementById('nimp-tri').value;
+  const trisParaImprimir = triSel === 'todos' ? [1,2,3] : [parseInt(triSel, 10) || 1];
+  const orientacao = document.getElementById('nimp-orientacao').value;
+  const papel     = document.getElementById('nimp-papel').value;
+  const margem    = document.getElementById('nimp-margem').value;
+  const fonte     = document.getElementById('nimp-fonte').value;
+  const showTitulo = document.getElementById('nimp-titulo').checked;
+  const showData   = document.getElementById('nimp-data').checked;
+  const showPerfil = document.getElementById('nimp-perfil').checked;
+  const showObs    = document.getElementById('nimp-obs').checked;
 
   // Determina quais turmas imprimir
   const isEverton = sessao && sessao.isEverton;
@@ -6905,16 +6957,17 @@ function executarImpressao() {
 
   const dataStr = showData ? new Date().toLocaleString('pt-BR') : '';
   const nomeProfAtual = sessao ? sessao.nome : 'Prof. Everton Correa';
-  const triAtivo = trimestreFiltro;
   const triLabels = {1:'1º Trimestre', 2:'2º Trimestre', 3:'3º Trimestre'};
   const triColors = {1:'#1e40af', 2:'#15803d', 3:'#b45309'};
   const triBg    = {1:'#dbeafe', 2:'#dcfce7', 3:'#fef3c7'};
-  const triC = triColors[triAtivo];
-  const triBgC = triBg[triAtivo];
+  const tituloDoc = 'Notas - ' + rotuloTurmasFiltro(turmasParaImprimir, todasTurmas) + ' - ' + rotuloTrimestresFiltro(trisParaImprimir);
 
   // Gera uma seção <div class="page-break"> por turma
   let pagesHtml = '';
   turmasParaImprimir.forEach((t, tIdx) => {
+   trisParaImprimir.forEach(triAtivo => {
+    const triC = triColors[triAtivo];
+    const triBgC = triBg[triAtivo];
     garantirAtividades(t);
     const ativ = db.atividades[t] || {};
     const alunos = db.turmas[t] || [];
@@ -6928,6 +6981,7 @@ function executarImpressao() {
         '<div style="font-size:11px;color:#475569">Geografia 2026 · ' + nomeProfAtual + (showData?' · Gerado em: '+dataStr:'') + '</div>' +
         '</div>';
     }
+    cabecalho += '<div style="font-size:12px;font-weight:700;color:#111827;margin-bottom:6px">' + tituloDoc.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>';
     cabecalho += '<div style="background:#fff;color:#111827;border:1.5px solid #374151;padding:5px 12px;border-radius:6px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between">' +
       '<span style="font-weight:700;font-size:13px">📍 ' + t + (isFechado?' 🔒':'') + '</span>' +
       '<span style="font-size:11px;color:#374151">' + triLabels[triAtivo] + ' · ' + alunos.length + ' aluno(s)</span>' +
@@ -6996,13 +7050,14 @@ function executarImpressao() {
       '<tbody>' + linhas + '</tbody>' +
       '</table>' +
       '</div>';
+   });
   });
 
   const html = `<!DOCTYPE html>
 <html lang="pt-br">
 <head>
 <meta charset="UTF-8">
-<title>Diário de Notas · ${nomeProfAtual}</title>
+<title>${tituloDoc.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background:#fff;color:#1a1a1a;font-size:${fonte}}
@@ -8429,6 +8484,7 @@ document.addEventListener('DOMContentLoaded', () => {
 let impTipo = 'quadro';
 let impIniciado = false;
 let impHtmlAtual = '';
+let impTituloAtual = '';
 
 function impEsc(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -8485,14 +8541,22 @@ function impMarcarTurmas(v) {
   impAtualizar();
 }
 
+function impTituloFiltros(turmas, tris, o) {
+  const tipo = impTipo === 'quadro' ? 'Quadro de pontos'
+    : impTipo === 'registro' ? 'Registro de caderno'
+    : (o.bCaderno && !o.bQuadro && !o.bGerais ? 'Caderno - Vistos' : 'Bloco da turma');
+  return tipo + ' - ' + rotuloTurmasFiltro(turmas, impTurmasDisponiveis()) + ' - ' + rotuloTrimestresFiltro(tris);
+}
+
 function impCabecalho(o) {
-  if (!o.cab && !o.data) return '';
+  if (!o.cab && !o.data && !o.titulo) return '';
   const prof = sessao ? sessao.nome : 'Prof. Everton Correa';
   let h = '<div class="cab">';
   if (o.cab) {
     h += '<div class="cab-esc">E.M. Albertina Alves do Nascimento</div>' +
          '<div class="cab-sub">Geografia 2026 · ' + impEsc(prof) + '</div>';
   }
+  if (o.titulo) h += '<div class="cab-tit">' + impEsc(o.titulo) + '</div>';
   if (o.data) h += '<div class="cab-sub">Gerado em: ' + new Date().toLocaleString('pt-BR') + '</div>';
   return h + '</div>';
 }
@@ -8710,13 +8774,13 @@ function impBlocoPagina(t, tr, o) {
 }
 
 // ── Montagem do documento + pré-visualização ───────────────────────────────
-function impDocumento(corpo, orient, papel) {
-  return '<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8"><title>Relatório · Diário de Notas</title><style>' +
+function impDocumento(corpo, orient, papel, titulo) {
+  return '<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8"><title>' + impEsc(titulo || 'Relatório · Diário de Notas') + '</title><style>' +
     '@page{size:' + papel + ' ' + orient + ';margin:10mm}' +
     '*{box-sizing:border-box;margin:0;padding:0}' +
     'body{font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:11px;background:#fff}' +
     '@media screen{body{padding:10mm}}' +
-    '.cab{margin-bottom:8px}.cab-esc{font-size:15px;font-weight:800;color:#1a3a5c}.cab-sub{font-size:10px;color:#475569}' +
+    '.cab{margin-bottom:8px}.cab-tit{font-size:12px;font-weight:700;color:#111827;margin:2px 0}.cab-esc{font-size:15px;font-weight:800;color:#1a3a5c}.cab-sub{font-size:10px;color:#475569}' +
     '.barra{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;color:#111827;border:1.5px solid #374151;padding:5px 12px;border-radius:5px;margin-bottom:8px;font-size:12px}' +
     '.barra span:first-child{font-weight:700;font-size:13px}.barra span:last-child{font-size:10px;color:#374151}' +
     'html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
@@ -8790,6 +8854,8 @@ function impAtualizar() {
     return;
   }
   vazio.innerHTML = '<span class="empty-icon">🖨️</span>Selecione ao menos uma turma e um trimestre.';
+  o.titulo = impTituloFiltros(turmas, tris, o);
+  impTituloAtual = o.titulo;
 
   if (impTipo === 'bloco' && o.bCaderno && impVistosEstado === null) impCarregarVistos();
   impVistosStatus();
@@ -8803,7 +8869,7 @@ function impAtualizar() {
     turmas.forEach(t => { tris.forEach(tr => { corpo += impRegistroPagina(t, tr, o); }); });
   }
 
-  impHtmlAtual = impDocumento(corpo, orient, papel);
+  impHtmlAtual = impDocumento(corpo, orient, papel, impTituloAtual);
   const larguras = { A4: [1123, 794], A3: [1587, 1123], letter: [1056, 816] };
   const w = (larguras[papel] || larguras.A4)[orient === 'landscape' ? 0 : 1];
   vazio.style.display = 'none';
@@ -8818,8 +8884,15 @@ function impAtualizar() {
 function impImprimir() {
   const frame = document.getElementById('imp-frame');
   if (!impHtmlAtual || !frame || !frame.contentWindow) { toast('⚠️ Selecione ao menos uma turma e um trimestre.'); return; }
+  // o nome sugerido ao salvar em PDF vem do título da página: usa o nome dos filtros
+  const tituloAnt = document.title;
+  const restaurar = () => { document.title = tituloAnt; };
+  document.title = impTituloAtual || tituloAnt;
+  try { frame.contentWindow.addEventListener('afterprint', restaurar, { once: true }); } catch (e) {}
+  window.addEventListener('afterprint', restaurar, { once: true });
   frame.contentWindow.focus();
   frame.contentWindow.print();
+  setTimeout(restaurar, 1500);
 }
 
 // ─── VISTOS: traz do banco o valor e as notas mais recentes (gravados pelo Diário de Campo) ──
