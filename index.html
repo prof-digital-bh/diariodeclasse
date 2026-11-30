@@ -6844,10 +6844,9 @@ function abrirModalImpressao() {
     <div style="font-size:12px;color:#64748b;margin-bottom:4px">Configure como o diário será impresso</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
       <div>
-        <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Turma</label>
-        <select id="nimp-turma" onchange="atualizarAvisoImpNotas()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
-          <option value="__todas__"${t ? '' : ' selected'}>Todas as turmas</option>
-          ${_turmasModal.map(x => '<option value="' + x + '"' + (x === t ? ' selected' : '') + '>' + x + '</option>').join('')}
+        <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Ano</label>
+        <select id="nimp-ano" onchange="nimpMudarAno()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+          ${[...new Set(_turmasModal.map(x => String(x).charAt(0)))].sort().map(a => '<option value="' + a + '"' + (String(t).charAt(0) === a ? ' selected' : '') + '>' + a + 'º ano</option>').join('')}
         </select>
       </div>
       <div>
@@ -6860,6 +6859,7 @@ function abrirModalImpressao() {
         </select>
       </div>
     </div>
+    <div id="nimp-turmas" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
     <div id="nimp-aviso" style="font-size:12px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;margin-bottom:16px"></div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
@@ -6921,22 +6921,40 @@ function abrirModalImpressao() {
       <button onclick="document.getElementById('modal-impressao').remove()" style="padding:10px 18px;background:#f1f5f9;color:#334155;border:none;border-radius:8px;cursor:pointer;font-size:13px">Cancelar</button>
     </div>
   </div>`;
+  window._nimpTurmas = _turmasModal;
+  window._nimpTurmaAtual = t;
+  nimpMudarAno();
+}
+
+function nimpMudarAno() {
+  const ano = document.getElementById('nimp-ano').value;
+  const atual = window._nimpTurmaAtual;
+  const ts = (window._nimpTurmas || []).filter(x => String(x).charAt(0) === ano);
+  const soAtual = ts.includes(atual);
+  document.getElementById('nimp-turmas').innerHTML = ts.map(x =>
+    '<label style="display:flex;align-items:center;gap:6px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer">' +
+    '<input type="checkbox" value="' + x + '"' + ((!soAtual || x === atual) ? ' checked' : '') + ' onchange="atualizarAvisoImpNotas()"> ' + x + '</label>').join('');
   atualizarAvisoImpNotas();
+}
+
+function nimpTurmasMarcadas() {
+  return [...document.querySelectorAll('#nimp-turmas input:checked')].map(c => c.value);
 }
 
 function atualizarAvisoImpNotas() {
   const el = document.getElementById('nimp-aviso');
   if (!el) return;
-  const t = document.getElementById('nimp-turma').value;
+  const ts = nimpTurmasMarcadas();
   const tr = document.getElementById('nimp-tri').value;
   const txtTri = tr === 'todos' ? 'os 3 trimestres' : tr + 'º trimestre';
-  el.innerHTML = t === '__todas__'
-    ? '📚 <strong>Todas as turmas</strong> em um único documento — cada turma em uma página separada (' + txtTri + ').'
-    : '📍 Turma <strong>' + t + '</strong> — ' + txtTri + ', uma página por trimestre.';
+  el.innerHTML = ts.length
+    ? '📍 <strong>' + ts.join(', ') + '</strong> — ' + txtTri + ', cada turma em páginas separadas (' + ts.length + (ts.length > 1 ? ' turmas' : ' turma') + ').'
+    : '⚠️ Marque ao menos uma turma.';
 }
 
 function executarImpressao() {
-  const turmaSelecionada = (function(){ const v = document.getElementById('nimp-turma').value; return v === '__todas__' ? '' : v; })();
+  const turmasMarcadas = nimpTurmasMarcadas();
+  if (!turmasMarcadas.length) { toast('Marque ao menos uma turma.'); return; }
   const triSel = document.getElementById('nimp-tri').value;
   const trisParaImprimir = triSel === 'todos' ? [1,2,3] : [parseInt(triSel, 10) || 1];
   const orientacao = document.getElementById('nimp-orientacao').value;
@@ -6951,7 +6969,7 @@ function executarImpressao() {
   // Determina quais turmas imprimir
   const isEverton = sessao && sessao.isEverton;
   const todasTurmas = isEverton ? Object.keys(db.turmas).sort() : (sessao ? sessao.turmas : []);
-  const turmasParaImprimir = turmaSelecionada ? [turmaSelecionada] : todasTurmas;
+  const turmasParaImprimir = turmasMarcadas;
 
   document.getElementById('modal-impressao').remove();
 
