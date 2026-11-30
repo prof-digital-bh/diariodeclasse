@@ -2218,9 +2218,11 @@ function vistosNotaGeralDe(t){
   return (isNaN(v) || v < 0) ? 10 : v;
 }
 function vistosValorAtividade(t, n){
-  return n > 0 ? Math.round(vistosNotaGeralDe(t) / n * 10) / 10 : 0;
+  // valor exato (sem arredondar): o arredondamento só acontece na nota final do aluno
+  return n > 0 ? vistosNotaGeralDe(t) / n : 0;
 }
 function vistosFmt(n){ return Number(n).toFixed(1).replace('.', ','); }
+function vistosFmt2(n){ return (Math.round(Number(n) * 100) / 100).toString().replace('.', ','); }
 function getVistosTabela(){
   const k = vistosChaveTabela();
   if(!vistos[k]) vistos[k] = vistosDefaultTabela();
@@ -2369,7 +2371,7 @@ function vistosSomaAluno(tabela, entriesCols, nome){
 
 /* nota do aluno = soma dos vistos × valor de cada atividade (1 casa decimal), nunca acima da nota geral */
 function vistosNotaAluno(tabela, cols, nome){
-  const bruta = Math.round(vistosSomaAluno(tabela, cols, nome) * vistosValorAtividade(tabela, cols.length) * 10) / 10;
+  const bruta = Math.round(vistosSomaAluno(tabela, cols, nome) * vistosValorAtividade(tabela, cols.length) * 10 + 1e-9) / 10;
   return Math.min(vistosNotaGeralDe(tabela), bruta);
 }
 
@@ -2571,7 +2573,7 @@ function vistosRenderTabela(nomes, cols, tabela, turmaReal){
     });
     const hint = document.getElementById('vistos-hint');
     if(hint) hint.textContent = cols.length
-      ? `${cols.length} atividade(s) · nota geral ${vistosFmt(vistosNotaGeralDe(tabela))} ÷ ${cols.length} = ${vistosFmt(vistosValorAtividade(tabela, cols.length))} por atividade`
+      ? `${cols.length} atividade(s) · nota geral ${vistosFmt(vistosNotaGeralDe(tabela))} ÷ ${cols.length} = ${vistosFmt2(vistosValorAtividade(tabela, cols.length))} por atividade`
       : 'Nenhuma atividade computada ainda';
   }
   // guarda referência para o handler de coeficiente/trimestre reaproveitar
@@ -2623,7 +2625,7 @@ async function imprimirVistos(){
   area.innerHTML = `
     <div class="pv-header">
       <h1>Vistos — ${escapeHtml(turmaReal)}</h1>
-      <div class="pv-sub">${TRIM_LABELS[vistosTrimestre]} · Nota geral ${vistosFmt(vistosNotaGeralDe(tabela))} · cada atividade vale ${vistosFmt(vistosValorAtividade(tabela, cols.length))} · Geografia · ${cols.length} registro(s)</div>
+      <div class="pv-sub">${TRIM_LABELS[vistosTrimestre]} · Nota geral ${vistosFmt(vistosNotaGeralDe(tabela))} · cada atividade vale ${vistosFmt2(vistosValorAtividade(tabela, cols.length))} · Geografia · ${cols.length} registro(s)</div>
     </div>
     <div class="pv-table-wrap">
       <table class="pv-table">
