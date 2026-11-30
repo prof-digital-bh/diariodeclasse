@@ -6916,6 +6916,19 @@ function abrirModalImpressao() {
       </div>
     </div>
 
+    <div style="margin-bottom:18px">
+      <label style="display:block;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Colunas da tabela</label>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+          <input type="checkbox" id="nimp-num" checked style="width:14px;height:14px"> Coluna de numeração (#)
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+          <input type="checkbox" id="nimp-ativ" checked style="width:14px;height:14px"> Colunas das notas de cada atividade
+        </label>
+        <div style="font-size:11px;color:#64748b;margin-left:22px">Desmarque para imprimir apenas o valor total do trimestre.</div>
+      </div>
+    </div>
+
     <div style="display:flex;gap:8px">
       <button onclick="executarImpressao()" style="flex:1;padding:10px;background:#1a3a5c;color:white;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">🖨️ Imprimir agora</button>
       <button onclick="document.getElementById('modal-impressao').remove()" style="padding:10px 18px;background:#f1f5f9;color:#334155;border:none;border-radius:8px;cursor:pointer;font-size:13px">Cancelar</button>
@@ -6965,6 +6978,8 @@ function executarImpressao() {
   const showData   = document.getElementById('nimp-data').checked;
   const showPerfil = document.getElementById('nimp-perfil').checked;
   const showObs    = document.getElementById('nimp-obs').checked;
+  const showNum    = document.getElementById('nimp-num').checked;
+  const showAtiv   = document.getElementById('nimp-ativ').checked;
 
   // Determina quais turmas imprimir
   const isEverton = sessao && sessao.isEverton;
@@ -7006,10 +7021,10 @@ function executarImpressao() {
       '</div>';
 
     // Cabeçalho da tabela (atividades do trimestre ativo)
-    let ths = '<th style="width:24px;background:#fff;color:#111827;border-bottom:2px solid #111827;text-align:center;font-size:9px;padding:5px 3px">#</th>' +
+    let ths = (showNum ? '<th style="width:24px;background:#fff;color:#111827;border-bottom:2px solid #111827;text-align:center;font-size:9px;padding:5px 3px">#</th>' : '') +
               '<th style="background:#fff;color:#111827;border-bottom:2px solid #111827;text-align:left;font-size:9px;padding:5px 8px;min-width:110px">Estudante</th>';
     if (showPerfil) ths += '<th style="background:#fff;color:#111827;border-bottom:2px solid #111827;text-align:center;font-size:9px;padding:5px 4px">Perfil</th>';
-    for (let i=1; i<=N_ATIV; i++) {
+    for (let i=1; showAtiv && i<=N_ATIV; i++) {
       const aNome = (ativ['t'+triAtivo] && ativ['t'+triAtivo][i-1] && ativ['t'+triAtivo][i-1].nome) || '';
       const aVal  = (ativ['t'+triAtivo] && ativ['t'+triAtivo][i-1] && ativ['t'+triAtivo][i-1].valor) || '';
       if (!aNome.trim()) continue;
@@ -7035,7 +7050,7 @@ function executarImpressao() {
         const raw = nota[key];
         const n = (raw!==''&&raw!==undefined&&raw!==null) ? parseFloat(raw)||0 : null;
         if (n !== null) { totalTri += n; maxTri += aVal; }
-        cells += '<td style="text-align:center;background:' + triBgC + ';border:1px solid #e2e8f0;padding:4px 3px;font-size:10px">' + (n!==null?n:'—') + '</td>';
+        if (showAtiv) cells += '<td style="text-align:center;background:' + triBgC + ';border:1px solid #e2e8f0;padding:4px 3px;font-size:10px">' + (n!==null?n:'—') + '</td>';
       }
       const pct = maxTri > 0 ? totalTri/maxTri : -1;
       const totalCor = pct >= 0.6 ? '#1d4ed8' : pct >= 0.4 ? '#d97706' : pct >= 0 ? '#dc2626' : '#475569';
@@ -7052,7 +7067,7 @@ function executarImpressao() {
         ? '<img src="' + fotoSrc + '" style="width:20px;height:20px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;border:1px solid #cbd5e1">'
         : '';
       linhas += '<tr style="background:' + (idx%2===0?'#ffffff':'#f8fafc') + '">' +
-        '<td style="text-align:center;font-size:9px;color:#94a3b8;border:1px solid #e2e8f0;padding:4px 2px">' + String(idx+1).padStart(2,'0') + '</td>' +
+        (showNum ? '<td style="text-align:center;font-size:9px;color:#94a3b8;border:1px solid #e2e8f0;padding:4px 2px">' + String(idx+1).padStart(2,'0') + '</td>' : '') +
         '<td style="font-weight:500;border:1px solid #e2e8f0;padding:4px 6px;font-size:10px;white-space:nowrap">' + fotoHtml + a + '</td>' +
         perfilCell + cells +
         '<td style="text-align:center;font-weight:700;color:' + totalCor + ';border:1px solid #e2e8f0;padding:4px 6px;font-size:11px">' + (maxTri>0?Math.round(totalTri):'—') + '</td>' +
